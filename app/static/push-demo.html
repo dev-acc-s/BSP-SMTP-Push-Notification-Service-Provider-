@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smtp Push Notification Service Provider — Web Push Demo</title>
+  <style>
+    body{font:16px/1.5 system-ui,sans-serif;max-width:720px;margin:3rem auto;padding:0 1rem;background:#111;color:#eee}
+    input,button{font:inherit;padding:.7rem;margin:.25rem 0;border-radius:8px;border:1px solid #555}
+    input{display:block;width:min(100%,32rem);background:#222;color:#eee;box-sizing:border-box}
+    button{cursor:pointer;background:#d99a4e;color:#111;font-weight:700}
+    pre{white-space:pre-wrap;background:#222;padding:1rem;border-radius:8px}
+    .row{display:flex;gap:.5rem;flex-wrap:wrap}
+  </style>
+</head>
+<body>
+  <h1>Web Push browser test</h1>
+  <p>Use an enabled <code>webpush</code> integration ID. This page and API must be served from the same origin.</p>
+  <label>Integration ID <input id="integration" type="number" min="1" value="1"></label>
+  <label>User reference (optional) <input id="userRef" placeholder="user-123"></label>
+  <label>Device label <input id="device" value="Browser test"></label>
+  <div class="row">
+    <button id="subscribe">Subscribe this browser</button>
+  </div>
+  <label>Subscription ID <input id="subscriptionId" type="number" min="1" placeholder="filled after subscribing"></label>
+  <label>Notification title <input id="title" value="Gateway test"></label>
+  <label>Notification body <input id="body" value="Your Web Push pipeline is working."></label>
+  <label>Click destination (same origin) <input id="url" value="/static/push-demo.html"></label>
+  <button id="send">Queue test notification</button>
+  <pre id="output">Ready.</pre>
+<script>
+const output = document.querySelector("#output");
+function log(value) { output.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2); }
+function decodeBase64Url(value) {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, c => c.charCodeAt(0));
+}
+async function api(path, options = {}) {
+  const response = await fetch(`/api/v1${path}`, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+  });
+  const text = await response.text();
+  let result;
+  try { result = text ? JSON.parse(text) : null; } catch { result = text; }
+  if (!response.ok) throw new Error(`${response.status}: ${JSON.stringify(result)}`);
+  return result;
+}
+document.querySelector("#subscribe").addEventListener("click", async () => {
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("Web Push is unsupported in this browser.");
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") throw new Error("Notification permission was not granted.");
+    const integrationId = Number(document.querySelector("#integration").value);
+    const keyResult = await api(`/push/integrations/${integrationId}/public-key`);
+    const registration = await navigator.serviceWorker.register("/static/sw.js", { scope: "/static/" });
+    await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (subscription) {
+      const currentKey = subscription.options.applicationServerKey;
+      const wantedKey = decodeBase64Url(keyResult.public_key);
+      const sameKey = currentKey && currentKey.byteLength === wantedKey.byteLength &&
+        new Uint8Array(currentKey).every((byte, i) => byte === wantedKey[i]);
+      if (!sameKey) {
+        await subscription.unsubscribe();
+        subscription = null;
+      }
+    }
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: decodeBase64Url(keyResult.public_key)
+      });
+    }
+    const registered = await api("/push/subscriptions", {
+      method: "POST",
+      body: JSON.stringify({
+        integration_id: integrationId,
+        user_ref: document.querySelector("#userRef").value || null,
+        device_name: document.querySelector("#device").value || null,
+        subscription: subscription.toJSON()
+      })
+    });
+    document.querySelector("#subscriptionId").value = registered.id;
+    log({ browserSubscription: "active", gatewayRegistration: registered });
+  } catch (error) { log(error.message || String(error)); }
+});
+document.querySelector("#send").addEventListener("click", async () => {
+  try {
+    const result = await api("/push/messages", {
+      method: "POST",
+      body: JSON.stringify({
+        integration_id: Number(document.querySelector("#integration").value),
+        subscription_ids: [Number(document.querySelector("#subscriptionId").value)],
+        title: document.querySelector("#title").value,
+        body: document.querySelector("#body").value,
+        url: document.querySelector("#url").value,
+        data: { source: "push-demo" }
+      })
+    });
+    log(result);
+  } catch (error) { log(error.message || String(error)); }
+});
+</script>
+</body>
+</html>
