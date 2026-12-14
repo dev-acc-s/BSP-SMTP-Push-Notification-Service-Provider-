@@ -1,0 +1,13 @@
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+SQLAlchemy>=2.0,<3.0
+alembic>=1.14,<2.0
+pydantic>=2.8,<3.0
+pydantic-settings>=2.6,<3.0
+cryptography>=43.0
+python-dotenv>=1.0
+email-validator>=2.2
+PyMySQL>=1.1
+psycopg[binary]>=3.2
+pywebpush>=2.0
+py-vapid>=1.9
