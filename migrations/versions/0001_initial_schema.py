@@ -1,4 +1,4 @@
-"""Create unified Smtp Push Notification Service Provider schema."""
+"""Create unified BSP schema."""
 from alembic import op
 from app.core.database import Base
 from app import models  # noqa: F401

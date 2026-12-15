@@ -1,4 +1,4 @@
-# Smtp Push Notification Service Provider
+# BSP
 
 A provider-agnostic FastAPI service for asynchronous transactional communication. This consolidated edition combines the cleaner layered foundation from Phase 2 with the delivery features from the Web Push project.
 

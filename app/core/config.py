@@ -15,7 +15,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "Smtp Push Notification Service Provider"
+    app_name: str = "BSP"
     app_env: str = "development"
     app_host: str = "127.0.0.1"
     app_port: int = 8000
